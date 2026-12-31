@@ -5,13 +5,30 @@ updates:
     schedule:
       interval: weekly
     groups:
+      # react and react-dom must stay on the same version
+      react:
+        patterns: ["react", "react-dom", "@types/react", "@types/react-dom"]
       dev-dependencies:
         dependency-type: development
+    ignore:
+      # typescript-eslint does not support TypeScript 7 yet (peer range <6.1.0)
+      - dependency-name: typescript
+        versions: [">=6.1.0"]
+      # keep in step with the Node major used in CI
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: npm
     directory: /worker
     schedule:
       interval: weekly
+    groups:
+      # wrangler has a peer dependency on workers-types
+      worker:
+        patterns: ["*"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]

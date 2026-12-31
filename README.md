@@ -27,7 +27,7 @@ Bible Daily Reading Companion is a no-backend single-page web app for following 
 
 ## Getting Started
 
-**Prerequisites:** Node.js 18+
+**Prerequisites:** Node.js 22.22+ (CI uses 24)
 
 ```bash
 npm install       # Install dependencies
