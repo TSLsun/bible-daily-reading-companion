@@ -355,7 +355,7 @@ const SearchPanel: React.FC<{
 
   useEffect(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
-    if (!query.trim()) { setResults([]); return; }
+    if (!query.trim()) return;
     const controller = new AbortController();
     debounceRef.current = setTimeout(async () => {
       setSearchLoading(true);
@@ -383,7 +383,7 @@ const SearchPanel: React.FC<{
         <input
           ref={inputRef}
           value={query}
-          onChange={e => { setQuery(e.target.value); setSelectedBook(null); }}
+          onChange={e => { setQuery(e.target.value); if (!e.target.value.trim()) setResults([]); setSelectedBook(null); }}
           placeholder="關鍵字搜尋…"
           style={{ appearance: 'none', border: 'none', outline: 'none', background: 'transparent', color: theme.ink, fontFamily: F.sans, fontSize: 14, flex: 1, minWidth: 0 }}
         />
@@ -911,6 +911,7 @@ const App: React.FC = () => {
         if (parsed.dailyScheduleJson) {
           parsed.dailyScheduleJson = addMissingPlanYears(parsed.dailyScheduleJson, DEFAULT_DAILY_SCHEDULE);
         }
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time hydration from localStorage
         setSettings(prev => {
           const next = { ...prev, ...parsed };
           if (!next.deviceId) next.deviceId = generateUUID();
@@ -955,22 +956,12 @@ const App: React.FC = () => {
     }
   }, [showImportField]);
 
-  // Auto-open today's first unfinished reading on page load.
-  // Fires once after settings are loaded from localStorage (or immediately
-  // for first-time visitors using default settings).
-  useEffect(() => {
-    if (!settingsInitialized) return;
-    if (settings.scheduleMode !== 'daily') return;
-    const now = new Date();
-    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-    const plan = getDayPlan(today, settings.dailyScheduleJson);
-    if (!plan.length) return;
-    const target = plan.find((item: ScheduleItem) => !settings.completedTasks.includes(item.id)) ?? plan[0];
-    fetchBible({ book: target.book, chapter: target.chapter, startVerse: target.startVerse, endVerse: target.endVerse, label: target.label, scheduleItemId: target.id });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [settingsInitialized]);
-
   // ── Callbacks ──────────────────────────────────────────────────────────────
+
+  const showToast = (message: string, type = 'success') => {
+    setToast({ show: true, message, type });
+    setTimeout(() => setToast(prev => ({ ...prev, show: false })), 3000);
+  };
 
   const saveSettings = useCallback((s: AppSettings) => {
     setSettings(s);
@@ -1081,11 +1072,6 @@ const App: React.FC = () => {
     setSyncIdInput('');
     handlePull(trimmed);
   }, [handlePull]);
-
-  const showToast = (message: string, type = 'success') => {
-    setToast({ show: true, message, type });
-    setTimeout(() => setToast(prev => ({ ...prev, show: false })), 3000);
-  };
 
   // ── Memos ──────────────────────────────────────────────────────────────────
 
@@ -1255,6 +1241,22 @@ const App: React.FC = () => {
     }
   };
 
+  // Auto-open today's first unfinished reading on page load.
+  // Fires once after settings are loaded from localStorage (or immediately
+  // for first-time visitors using default settings).
+  useEffect(() => {
+    if (!settingsInitialized) return;
+    if (settings.scheduleMode !== 'daily') return;
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const plan = getDayPlan(today, settings.dailyScheduleJson);
+    if (!plan.length) return;
+    const target = plan.find((item: ScheduleItem) => !settings.completedTasks.includes(item.id)) ?? plan[0];
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time initial fetch
+    fetchBible({ book: target.book, chapter: target.chapter, startVerse: target.startVerse, endVerse: target.endVerse, label: target.label, scheduleItemId: target.id });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settingsInitialized]);
+
   const toggleTask = (id: string) => {
     const isCompleted = settings.completedTasks.includes(id);
     updateSetting('completedTasks', isCompleted
@@ -1377,17 +1379,19 @@ const App: React.FC = () => {
   };
 
   // Keep action refs current so the keymap handler always calls the latest closures
-  selectedDateRef.current = selectedDate;
-  goToTodayRef.current = goToTodayInPlan;
-  goToFirstUnfinishedRef.current = goToFirstUnfinished;
-  goToNextDayRef.current = goToNextDay;
-  markCurrentAsReadRef.current = markCurrentAsRead;
-  cycleThemeRef.current = cycleTheme;
-  handleDayClickRef.current    = handleDayClick;
-  goToPrevDayRef.current       = goToPrevDay;
-  goToNextItemRef.current      = goToNextItem;
-  goToPrevItemRef.current      = goToPrevItem;
-  toggleReadingModeRef.current = toggleReadingMode;
+  useLayoutEffect(() => {
+    selectedDateRef.current = selectedDate;
+    goToTodayRef.current = goToTodayInPlan;
+    goToFirstUnfinishedRef.current = goToFirstUnfinished;
+    goToNextDayRef.current = goToNextDay;
+    markCurrentAsReadRef.current = markCurrentAsRead;
+    cycleThemeRef.current = cycleTheme;
+    handleDayClickRef.current    = handleDayClick;
+    goToPrevDayRef.current       = goToPrevDay;
+    goToNextItemRef.current      = goToNextItem;
+    goToPrevItemRef.current      = goToPrevItem;
+    toggleReadingModeRef.current = toggleReadingMode;
+  });
 
   // ── Derived ────────────────────────────────────────────────────────────────
 
