@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [2.3.0](https://github.com/TSLsun/bible-daily-reading-companion/compare/bible-companion-v2.2.1...bible-companion-v2.3.0) (2026-12-31)
+
+
+### Features
+
+* add 2027 daily reading schedule ([#85](https://github.com/TSLsun/bible-daily-reading-companion/issues/85)) ([6746de1](https://github.com/TSLsun/bible-daily-reading-companion/commit/6746de17a63bf4b92c2141d4a816be3830215784))
+
 ## [2.2.1](https://github.com/TSLsun/bible-daily-reading-companion/compare/bible-companion-v2.2.0...bible-companion-v2.2.1) (2026-06-04)
 
 
