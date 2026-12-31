@@ -8,14 +8,14 @@ import {
   CalendarDays, List, Type,
 } from 'lucide-react';
 import {
-  BIBLE_BOOKS, FALLBACK_VERSIONS, DEFAULT_DAILY_SCHEDULE,
+  BIBLE_BOOKS, FALLBACK_VERSIONS, DEFAULT_DAILY_SCHEDULE, DAILY_SCHEDULE_2026,
   BIBLE_CHAPTER_COUNTS, OT_BOOK_NAMES, NT_BOOK_NAMES,
 } from './constants';
 import {
   AppSettings, BibleData, BibleVerse, ScheduleItem, VersionInfo, Theme, SearchResult,
 } from './types';
 import { parseScheduleLine, getDayPlan, buildVerseId } from './utils/schedule-parser';
-import { migrateScheduleJson, migrateCompletedTasks } from './utils/migrations';
+import { migrateScheduleJson, migrateCompletedTasks, addMissingPlanYears } from './utils/migrations';
 import { searchBible } from './utils/bible-search';
 import { QRCodeSVG } from 'qrcode.react';
 import { pullSync, pushSync, WORKER_URL } from './utils/sync';
@@ -605,6 +605,14 @@ const ScrollablePane: React.FC<{
 
 // ─── APP ─────────────────────────────────────────────────────────────────────
 
+const PLAN_YEARS = Array.from(new Set(Object.keys(DEFAULT_DAILY_SCHEDULE).map(k => Number(k.slice(0, 4))))).sort();
+
+// Today when a shipped plan covers this year, otherwise Jan 1 of the latest plan.
+const getInitialPlanDate = (): Date => {
+  const today = new Date();
+  return PLAN_YEARS.includes(today.getFullYear()) ? today : new Date(PLAN_YEARS[PLAN_YEARS.length - 1], 0, 1);
+};
+
 const App: React.FC = () => {
   // ── State ──────────────────────────────────────────────────────────────────
   const [settings, setSettings] = useState<AppSettings>({
@@ -672,22 +680,18 @@ const App: React.FC = () => {
   const goToPrevItemRef        = useRef<() => void>(() => {});
   const toggleReadingModeRef   = useRef<() => void>(() => {});
 
-  const PLAN_YEAR = 2026;
-
-  const [currentViewDate, setCurrentViewDate] = useState(() => {
-    const today = new Date();
-    if (today.getFullYear() !== PLAN_YEAR) return new Date(PLAN_YEAR, 0, 1);
-    return today;
-  });
+  const [currentViewDate, setCurrentViewDate] = useState(getInitialPlanDate);
 
   const [selectedDate, setSelectedDate] = useState(() => {
-    const today = new Date();
-    const target = today.getFullYear() === PLAN_YEAR ? today : new Date(PLAN_YEAR, 0, 1);
+    const target = getInitialPlanDate();
     const yyyy = target.getFullYear();
     const mm = String(target.getMonth() + 1).padStart(2, '0');
     const dd = String(target.getDate()).padStart(2, '0');
     return `${yyyy}-${mm}-${dd}`;
   });
+
+  // Year the user is currently looking at; scopes progress totals and headings.
+  const planYear = selectedDate.slice(0, 4);
 
   // ── Effects ────────────────────────────────────────────────────────────────
 
@@ -894,14 +898,18 @@ const App: React.FC = () => {
         if (parsed.dailyScheduleJson) {
           parsed.dailyScheduleJson = migrateScheduleJson(parsed.dailyScheduleJson, 2026);
         }
+        // Legacy undated records all predate the 2027 plan, so resolve them before adding later years.
         if ((parsed.completedTasks ?? []).some((id: string) => !/^\d{4}-\d{2}-\d{2}:/.test(id))) {
           let schedule: Record<string, string>;
           try {
-            schedule = parsed.dailyScheduleJson ? JSON.parse(parsed.dailyScheduleJson) : DEFAULT_DAILY_SCHEDULE;
+            schedule = parsed.dailyScheduleJson ? JSON.parse(parsed.dailyScheduleJson) : DAILY_SCHEDULE_2026;
           } catch {
-            schedule = DEFAULT_DAILY_SCHEDULE;
+            schedule = DAILY_SCHEDULE_2026;
           }
           parsed.completedTasks = migrateCompletedTasks(parsed.completedTasks ?? [], schedule);
+        }
+        if (parsed.dailyScheduleJson) {
+          parsed.dailyScheduleJson = addMissingPlanYears(parsed.dailyScheduleJson, DEFAULT_DAILY_SCHEDULE);
         }
         setSettings(prev => {
           const next = { ...prev, ...parsed };
@@ -954,7 +962,6 @@ const App: React.FC = () => {
     if (!settingsInitialized) return;
     if (settings.scheduleMode !== 'daily') return;
     const now = new Date();
-    if (now.getFullYear() !== PLAN_YEAR) return;
     const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     const plan = getDayPlan(today, settings.dailyScheduleJson);
     if (!plan.length) return;
@@ -1119,8 +1126,7 @@ const App: React.FC = () => {
     if (settings.scheduleMode !== 'daily') return null;
     try {
       const schedule = JSON.parse(settings.dailyScheduleJson);
-      const yearPrefix = String(PLAN_YEAR) + '-';
-      const dates = Object.keys(schedule).filter(k => k.startsWith(yearPrefix)).sort();
+      const dates = Object.keys(schedule).sort();
       const idx = dates.indexOf(selectedDate);
       if (idx === -1) return null;
       for (let i = idx + 1; i < dates.length; i++) {
@@ -1134,8 +1140,7 @@ const App: React.FC = () => {
     if (settings.scheduleMode !== 'daily') return null;
     try {
       const schedule = JSON.parse(settings.dailyScheduleJson);
-      const yearPrefix = String(PLAN_YEAR) + '-';
-      const dates = Object.keys(schedule).filter(k => k.startsWith(yearPrefix)).sort();
+      const dates = Object.keys(schedule).sort();
       const idx = dates.indexOf(selectedDate);
       if (idx === -1) return null;
       for (let i = idx - 1; i >= 0; i--) {
@@ -1172,7 +1177,7 @@ const App: React.FC = () => {
     if (settings.scheduleMode !== 'daily') return null;
     try {
       const schedule = JSON.parse(settings.dailyScheduleJson);
-      const yearPrefix = String(PLAN_YEAR) + '-';
+      const yearPrefix = planYear + '-';
       let total = 0, completed = 0;
       for (const dateKey of Object.keys(schedule).filter(k => k.startsWith(yearPrefix))) {
         const plan = getDayPlan(dateKey, settings.dailyScheduleJson);
@@ -1183,7 +1188,7 @@ const App: React.FC = () => {
     } catch {
       return null;
     }
-  }, [settings.scheduleMode, settings.dailyScheduleJson, settings.completedTasks]);
+  }, [settings.scheduleMode, settings.dailyScheduleJson, settings.completedTasks, planYear]);
 
   const filteredVersions = useMemo(() => {
     const s = versionSearch.toLowerCase().trim();
@@ -1326,7 +1331,7 @@ const App: React.FC = () => {
   const goToFirstUnfinished = () => {
     try {
       const schedule = JSON.parse(settings.dailyScheduleJson);
-      const yearPrefix = String(PLAN_YEAR) + '-';
+      const yearPrefix = planYear + '-';
       const dates = Object.keys(schedule).filter(k => k.startsWith(yearPrefix)).sort();
       for (const dateKey of dates) {
         const plan = getDayPlan(dateKey, settings.dailyScheduleJson);
@@ -1587,7 +1592,7 @@ const App: React.FC = () => {
               fontFamily: F.serif, fontSize: 15, fontWeight: 600, color: theme.ink, letterSpacing: '-0.01em',
               pointerEvents: 'none', whiteSpace: 'nowrap',
             }}>
-              2026 每日讀經
+              {planYear} 每日讀經
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 2, marginLeft: 'auto' }}>
               <button
@@ -2016,7 +2021,7 @@ const App: React.FC = () => {
                   fontFamily: F.label, fontSize: 9, fontWeight: 600,
                   letterSpacing: '0.2em', textTransform: 'uppercase',
                   color: theme.muted, marginBottom: 3,
-                }}>2026 · 每日讀經</div>
+                }}>{planYear} · 每日讀經</div>
                 <div style={{
                   fontFamily: F.serif, fontSize: 18, fontWeight: 600,
                   color: theme.ink, letterSpacing: '-0.01em',
@@ -2811,7 +2816,7 @@ const App: React.FC = () => {
                   fontFamily: 'ui-monospace, monospace', fontSize: 12,
                   resize: 'vertical', outline: 'none', lineHeight: 1.6,
                 }}
-                placeholder={settings.scheduleMode === 'static' ? '格式：馬太 1-3' : '{"2026-01-01": "太 1"}'}
+                placeholder={settings.scheduleMode === 'static' ? '格式：馬太 1-3' : '{"2027-01-01": "太 1"}'}
               />
 
               {/* Export / Import */}

@@ -4,7 +4,7 @@ Guidance for Claude Code (claude.ai/code) working in this repo.
 
 ## Project Overview
 
-Single-page React + TypeScript app (Vite) for daily Bible reading, targeted at Traditional Chinese users. 2026 reading plan hardcoded in `constants.tsx`. No backend — verses fetched live from [FHL API](https://bible.fhl.net). All user state persisted in `localStorage`.
+Single-page React + TypeScript app (Vite) for daily Bible reading, targeted at Traditional Chinese users. 2026 and 2027 reading plans hardcoded in `constants.tsx`. No backend — verses fetched live from [FHL API](https://bible.fhl.net). All user state persisted in `localStorage`.
 
 ## Commands
 
@@ -33,7 +33,7 @@ Intentionally minimal — nearly all UI and business logic in one file:
 | File | Role |
 |---|---|
 | `App.tsx` | Entire app: state, all React components, Bible fetch logic, schedule parsing, design tokens |
-| `constants.tsx` | `BIBLE_BOOKS` (Chinese→API code map), `BIBLE_ALIASES` (shorthand), `FALLBACK_VERSIONS` (translation list), `DEFAULT_DAILY_SCHEDULE` (full 2026 plan) |
+| `constants.tsx` | `BIBLE_BOOKS` (Chinese→API code map), `BIBLE_ALIASES` (shorthand), `FALLBACK_VERSIONS` (translation list), `DEFAULT_DAILY_SCHEDULE` (all shipped yearly plans merged from `DAILY_SCHEDULE_2026`, `DAILY_SCHEDULE_2027`) |
 | `types.ts` | All TypeScript interfaces (`AppSettings`, `BibleData`, `ScheduleItem`, etc.) |
 | `index.tsx` | React root mount |
 | `index.html` | Loads Tailwind CSS via CDN, Google Fonts (Noto Serif TC, Noto Sans TC, Inter), importmap for ESM dev |
@@ -48,7 +48,7 @@ Completed-reading tracking uses three-generation ID format. Current format (v3):
 YYYY-MM-DD:BookCode[Chapter][:<startVerse>-<endVerse>]
 # e.g.  2026-01-01:Mt1   or   2026-04-29:Ps119:1-16
 ```
-On startup, `App.tsx` migrates legacy v1 (bare IDs like `Mt1`) and v2 (`MM-DD:Mt1`) records from `localStorage` to v3. `PLAN_YEAR` constant (currently `2026`) controls calendar default year.
+On startup, `App.tsx` migrates legacy v1 (bare IDs like `Mt1`) and v2 (`MM-DD:Mt1`) records from `localStorage` to v3. Calendar opens on today if a shipped plan covers this year, else Jan 1 of latest plan. `addMissingPlanYears` backfills newly shipped years into saved schedules on startup.
 
 ### Bible API
 Verses fetched from `https://bible.fhl.net/json/qsb.php?qstr=<BookCode><Chapter>&version=<ver>&strong=0&gb=0`. Response is **Big5-encoded** — must decode with `new TextDecoder("big5")` before `JSON.parse`.
