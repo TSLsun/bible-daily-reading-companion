@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { migrateScheduleJson, migrateCompletedTasks } from './migrations';
+import { migrateScheduleJson, migrateCompletedTasks, addMissingPlanYears } from './migrations';
 
 describe('migrateScheduleJson', () => {
   it('upgrades MM-DD keys to YYYY-MM-DD format', () => {
@@ -83,5 +83,25 @@ describe('migrateCompletedTasks', () => {
     const sched = { '2026-02-01': '詩 1:1' };
     const result = migrateCompletedTasks(['Ps1:1'], sched);
     expect(result).toEqual(['2026-02-01:Ps1:1']);
+  });
+});
+
+describe('addMissingPlanYears', () => {
+  const defaults = { '2026-01-01': '太 1-3', '2026-01-02': '太 4-6', '2027-01-01': '太 1-3' };
+
+  it('adds a missing year and leaves customised years untouched', () => {
+    const saved = JSON.stringify({ '2026-01-01': '創 1' });
+    expect(JSON.parse(addMissingPlanYears(saved, defaults))).toEqual({
+      '2026-01-01': '創 1', '2027-01-01': '太 1-3',
+    });
+  });
+
+  it('returns the same string when every year is present', () => {
+    const saved = JSON.stringify({ '2026-01-01': '創 1', '2027-05-01': '創 2' });
+    expect(addMissingPlanYears(saved, defaults)).toBe(saved);
+  });
+
+  it('returns invalid or non-object JSON unchanged', () => {
+    for (const bad of ['not-json', 'null', '[]']) expect(addMissingPlanYears(bad, defaults)).toBe(bad);
   });
 });

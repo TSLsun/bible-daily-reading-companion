@@ -11,7 +11,7 @@ Bible Daily Reading Companion is a no-backend single-page web app for following 
 
 ## Features
 
-- **2026 daily reading schedule** — auto-navigates to today's reading on load
+- **2026 & 2027 daily reading schedules** — auto-navigates to today's reading on load
 - **Multiple translations** — Traditional Chinese and English Bible translations via the FHL API
 - **Themes** — Light, Sepia, and Dark modes
 - **Progress tracking** — mark readings complete, fully persisted in-browser with no account needed

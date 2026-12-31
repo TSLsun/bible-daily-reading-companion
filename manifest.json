@@ -1,7 +1,7 @@
 {
-  "name": "2026 每日讀經 Companion",
+  "name": "每日讀經 Companion",
   "short_name": "每日讀經",
-  "description": "2026 每日讀經計劃與對照工具",
+  "description": "每日讀經計劃與對照工具",
   "start_url": "/bible-daily-reading-companion/",
   "scope": "/bible-daily-reading-companion/",
   "display": "standalone",

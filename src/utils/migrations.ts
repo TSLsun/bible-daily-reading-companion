@@ -20,6 +20,21 @@ export function migrateScheduleJson(json: string, year: number): string {
   }
 }
 
+// Saved schedules are a snapshot of the defaults at the time, so users never see plans shipped
+// later. Fill in whole years the saved schedule lacks; years it already has are left untouched.
+export function addMissingPlanYears(json: string, defaults: Record<string, string>): string {
+  try {
+    const saved: unknown = JSON.parse(json);
+    if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return json;
+    const savedYears = new Set(Object.keys(saved).map(k => k.slice(0, 4)));
+    const missing = Object.entries(defaults).filter(([k]) => !savedYears.has(k.slice(0, 4)));
+    if (missing.length === 0) return json;
+    return JSON.stringify({ ...saved, ...Object.fromEntries(missing) }, null, 2);
+  } catch {
+    return json;
+  }
+}
+
 function parseBareIds(text: string): string[] {
   const ids: string[] = [];
   const lines = text.split('\n').filter(Boolean);
